@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Super Pac-Man JS</title>
+    <style>
+        body {
+            background: #0a0a12;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        canvas {
+            border: 4px solid #3332bd;
+            box-shadow: 0 0 20px #232386;
+            background: #000;
+        }
+        .ui { margin-bottom: 10px; text-align: center; }
+        .score-board { font-size: 24px; color: #f1c40f; text-shadow: 2px 2px #000; }
+        .hint { color: #555; font-size: 12px; margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+    <div class="ui">
+        <div class="score-board">SCORE: <span id="score">0</span></div>
+        <div class="hint">Используй стрелочки, чтобы собрать все точки!</div>
+    </div>
+
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const scoreElement = document.getElementById("score");
+
+        const TILE_SIZE = 40; // Размер одной клетки
+        let score = 0;
+
+        // Карта лабиринта: 1 - стена, 0 - точка (еда), 2 - пусто
+        let map = [
+            [1,1,1,1,1,1,1,1,1,1],
+            [1,0,0,0,1,0,0,0,0,1],
+            [1,0,1,0,1,0,1,1,0,1],
+            [1,0,1,0,0,0,0,1,0,1],
+            [1,0,1,1,1,1,0,1,0,1],
+            [1,0,0,0,0,0,0,0,0,1],
+            [1,1,1,0,1,1,1,1,0,1],
+            [1,0,0,0,1,0,0,0,0,1],
+            [1,0,1,0,0,0,1,1,0,1],
+            [1,1,1,1,1,1,1,1,1,1]
+        ];
+
+        let pacman = { x: 1, y: 1, dir: "right", nextDir: "right" };
+        let ghost = { x: 8, y: 8, speed: 0.03 };
+
+        // Рисуем карту
+        function drawMap() {
+            for(let row = 0; row < map.length; row++) {
+                for(let col = 0; col < map[row].length; col++) {
+                    let x = col * TILE_SIZE;
+                    let y = row * TILE_SIZE;
+
+                    if(map[row][col] === 1) {
+                        ctx.fillStyle = "#1919a6";
+                        ctx.fillRect(x+2, y+2, TILE_SIZE-4, TILE_SIZE-4); // Стены
+                    } else if(map[row][col] === 0) {
+                        ctx.fillStyle = "#ffb8ae";
+                        ctx.beginPath();
+                        ctx.arc(x + TILE_SIZE/2, y + TILE_SIZE/2, 4, 0, Math.PI*2);
+                        ctx.fill(); // Точки
+                    }
+                }
+            }
+        }
+
+        function drawPacman() {
+            ctx.fillStyle = "yellow";
+            let px = pacman.x * TILE_SIZE + TILE_SIZE/2;
+            let py = pacman.y * TILE_SIZE + TILE_SIZE/2;
+            
+            ctx.beginPath();
+            // Простая анимация рта в зависимости от направления
+            let startAngle = 0.2, endAngle = 1.8;
+            if (pacman.dir === "left") { startAngle = 1.2; endAngle = 0.8; }
+            if (pacman.dir === "up") { startAngle = 1.7; endAngle = 1.3; }
+            if (pacman.dir === "down") { startAngle = 0.7; endAngle = 0.3; }
+
+            ctx.arc(px, py, 15, startAngle * Math.PI, endAngle * Math.PI);
+            ctx.lineTo(px, py);
+            ctx.fill();
+        }
+
+        function drawGhost() {
+            ctx.font = "30px Arial";
+            ctx.fillText("👻", ghost.x * TILE_SIZE + 5, ghost.y * TILE_SIZE + 32);
+        }
+
+        function movePacman() {
+            let nextX = pacman.x;
+            let nextY = pacman.y;
+
+            if (pacman.nextDir === "up") nextY -= 0.1;
+            if (pacman.nextDir === "down") nextY += 0.1;
+            if (pacman.nextDir === "left") nextX -= 0.1;
+            if (pacman.nextDir === "right") nextX += 0.1;
+
+            // Проверка коллизий (округление для попадания в сетку)
+            let gridX = Math.round(nextX);
+            let gridY = Math.round(nextY);
+
+            if (map[gridY][gridX] !== 1) {
+                pacman.x = nextX;
+                pacman.y = nextY;
+                pacman.dir = pacman.nextDir;
+
+                // Поедание точек
+                if (map[gridY][gridX] === 0) {
+                    map[gridY][gridX] = 2; // Меняем на "пусто"
+                    score += 10;
+                    scoreElement.innerText = score;
+                }
+            }
+        }
+
+        function moveGhost() {
+            // Очень простой ИИ — привидение идет к Пакману
+            if (ghost.x < pacman.x) ghost.x += ghost.speed;
+            else ghost.x -= ghost.speed;
+            if (ghost.y < pacman.y) ghost.y += ghost.speed;
+            else ghost.y -= ghost.speed;
+
+            // Проверка смерти
+            if (Math.hypot(pacman.x - ghost.x, pacman.y - ghost.y) < 0.4) {
+                alert("Game Over! Счёт: " + score);
+                location.reload();
+            }
+        }
+
+        function gameLoop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawMap();
+            movePacman();
+            moveGhost();
+            drawPacman();
+            drawGhost();
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.addEventListener("keydown", (e) => {
+            if (e.key === "ArrowUp") pacman.nextDir = "up";
+            if (e.key === "ArrowDown") pacman.nextDir = "down";
+            if (e.key === "ArrowLeft") pacman.nextDir = "left";
+            if (e.key === "ArrowRight") pacman.nextDir = "right";
+        });
+
+        gameLoop();
+    </script>
+</body>
+</html>
